@@ -275,10 +275,6 @@ curl http://localhost:8000/api/v1/health
 - **[Deployment](docs/deployment/)** - AWS deployment procedures
 - **[Security](docs/security/)** - Security implementation
 
-### APG Pattern (AWS Partner Guide)
-- **[Serverless Video Analytics Pattern](docs/apg/AWS_PATTERN_SERVERLESS_VIDEO_ANALYTICS.md)** - Complete pattern document
-- **[APG Submission](docs/apg/)** - Architecture pattern submission materials
-
 ### Innovation Ideas
 - **[AWS Cost Optimizer](docs/hackathon-ideas/AWS_COST_OPTIMIZER_SOLUTION.md)** - AI-powered cost management
 - **[IAM Policy Advisor](docs/hackathon-ideas/AWS_IAM_POLICY_ADVISOR_SOLUTION.md)** - Least privilege security
@@ -571,7 +567,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ### Getting Help
 - Check [Documentation](docs/) for guides and tutorials
-- Review [Common Issues](docs/deployment/README.md#troubleshooting)
 - Open an issue for bugs or feature requests
 
 ### Resources
