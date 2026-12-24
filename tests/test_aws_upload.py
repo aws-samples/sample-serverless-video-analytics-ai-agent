@@ -25,7 +25,7 @@ print("=" * 70)
 
 # Test 1: Health Check
 print("\n1. Testing Health Check...")
-response = requests.get(f"{API_ENDPOINT}/health", headers=HEADERS)
+response = requests.get(f"{API_ENDPOINT}/health", headers=HEADERS, timeout=30)
 print(f"   Status: {response.status_code}")
 print(f"   Response: {response.json()}")
 

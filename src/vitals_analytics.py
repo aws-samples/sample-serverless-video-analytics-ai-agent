@@ -227,7 +227,7 @@ class VitalsAnalytics:
                     'confidence': 'estimated'
                 }
         except Exception as e:
-            pass
+            print(f"Respiratory rate estimation failed: {type(e).__name__}")
         
         return {
             'respiratory_rate_bpm': None,

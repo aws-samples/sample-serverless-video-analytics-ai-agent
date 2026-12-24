@@ -62,11 +62,8 @@ EOF
   "Version": "2012-10-17",
   "Statement": [{
     "Effect": "Allow",
-    "Action": ["s3:*"],
-    "Resource": [
-      "arn:aws:s3:::${S3_BUCKET}",
-      "arn:aws:s3:::${S3_BUCKET}/*"
-    ]
+    "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+    "Resource": "arn:aws:s3:::${S3_BUCKET}/*"
   }]
 }
 EOF

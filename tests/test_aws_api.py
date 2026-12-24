@@ -27,7 +27,7 @@ def test_health_check():
     print("="*60)
     
     try:
-        response = requests.get(f"{API_ENDPOINT}/health", headers=headers)
+        response = requests.get(f"{API_ENDPOINT}/health", headers=headers, timeout=30)
         print(f"Status Code: {response.status_code}")
         print(f"Response: {json.dumps(response.json(), indent=2)}")
         return response.status_code == 200
@@ -42,7 +42,7 @@ def test_api_info():
     print("="*60)
     
     try:
-        response = requests.get(f"{API_ENDPOINT}/info", headers=headers)
+        response = requests.get(f"{API_ENDPOINT}/info", headers=headers, timeout=30)
         print(f"Status Code: {response.status_code}")
         print(f"Response: {json.dumps(response.json(), indent=2)}")
         return response.status_code == 200
@@ -136,7 +136,7 @@ def test_unauthorized_access():
     print("="*60)
     
     try:
-        response = requests.get(f"{API_ENDPOINT}/health")  # No API key
+        response = requests.get(f"{API_ENDPOINT}/health", timeout=30)  # No API key
         print(f"Status Code: {response.status_code}")
         print(f"Response: {response.text}")
         

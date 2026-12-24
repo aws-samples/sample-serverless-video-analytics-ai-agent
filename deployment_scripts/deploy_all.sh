@@ -113,6 +113,12 @@ echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━�
 bash "$SCRIPT_DIR/step10_create_cloudtrail.sh"
 echo ""
 
+# Optional: expose the same function to AI agents through AgentCore Gateway
+if [[ "${ENABLE_AGENTCORE:-n}" =~ ^[Yy]$ ]]; then
+    echo -e "${BLUE}Step 11: Create AgentCore Gateway (optional)${NC}"
+    bash "$SCRIPT_DIR/step11_create_agentcore_gateway.sh"
+    echo ""
+fi
 END_TIME=$(date +%s)
 DURATION=$((END_TIME - START_TIME))
 MINUTES=$((DURATION / 60))

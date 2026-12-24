@@ -40,6 +40,60 @@ aws s3api put-public-access-block \
   "BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true"
 echo -e "${GREEN}✓ Public access blocked${NC}"
 echo ""
+echo "Enabling default encryption (SSE-S3)..."
+aws s3api put-bucket-encryption \
+  --bucket $S3_BUCKET \
+  --server-side-encryption-configuration \
+  '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"},"BucketKeyEnabled":true}]}'
+echo -e "${GREEN}✓ Default encryption enabled${NC}"
+echo ""
+echo "Requiring TLS for all requests..."
+cat > /tmp/bucket-policy.json <<POLICY
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Sid": "DenyInsecureTransport",
+    "Effect": "Deny",
+    "Principal": "*",
+    "Action": "s3:*",
+    "Resource": ["arn:aws:s3:::${S3_BUCKET}", "arn:aws:s3:::${S3_BUCKET}/*"],
+    "Condition": {"Bool": {"aws:SecureTransport": "false"}}
+  }]
+}
+POLICY
+aws s3api put-bucket-policy --bucket $S3_BUCKET --policy file:///tmp/bucket-policy.json
+rm -f /tmp/bucket-policy.json
+echo -e "${GREEN}✓ TLS-only bucket policy applied${NC}"
+echo ""
+# Facial video and vital-sign reports are sensitive: expire them automatically.
+# Uploaded videos are also deleted by the Lambda function right after analysis.
+UPLOAD_RETENTION_DAYS="${UPLOAD_RETENTION_DAYS:-1}"
+REPORT_RETENTION_DAYS="${REPORT_RETENTION_DAYS:-7}"
+echo "Applying lifecycle rules (uploads: ${UPLOAD_RETENTION_DAYS}d, reports: ${REPORT_RETENTION_DAYS}d)..."
+cat > /tmp/lifecycle.json <<LIFECYCLE
+{
+  "Rules": [
+    {
+      "ID": "expire-uploaded-videos",
+      "Status": "Enabled",
+      "Filter": {"Prefix": "uploads/"},
+      "Expiration": {"Days": ${UPLOAD_RETENTION_DAYS}},
+      "AbortIncompleteMultipartUpload": {"DaysAfterInitiation": 1}
+    },
+    {
+      "ID": "expire-reports",
+      "Status": "Enabled",
+      "Filter": {"Prefix": "reports/"},
+      "Expiration": {"Days": ${REPORT_RETENTION_DAYS}}
+    }
+  ]
+}
+LIFECYCLE
+aws s3api put-bucket-lifecycle-configuration \
+  --bucket $S3_BUCKET --lifecycle-configuration file:///tmp/lifecycle.json
+rm -f /tmp/lifecycle.json
+echo -e "${GREEN}✓ Lifecycle rules applied${NC}"
+echo ""
 
 echo "=========================================="
 echo -e "${GREEN}Step 5 Complete${NC}"
