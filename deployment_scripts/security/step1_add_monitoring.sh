@@ -178,6 +178,24 @@ aws cloudwatch put-metric-alarm \
 
 echo -e "${GREEN}✓ Error alarm created${NC}"
 echo ""
+# 4XX alarm: repeated 401/403/404 responses can indicate key guessing or scanning
+echo "Creating alarm for API 4XX responses (>20 in 5 min)..."
+aws cloudwatch put-metric-alarm \
+  --alarm-name facetohealth-4xx \
+  --alarm-description "Alert when API Gateway 4XX responses exceed 20 in 5 minutes" \
+  --metric-name 4xx \
+  --namespace AWS/ApiGateway \
+  --statistic Sum \
+  --dimensions Name=ApiId,Value=$API_ID \
+  --period 300 \
+  --evaluation-periods 1 \
+  --threshold 20 \
+  --comparison-operator GreaterThanThreshold \
+  --treat-missing-data notBreaching \
+  --alarm-actions $SNS_TOPIC_ARN \
+  --region $REGION
+echo -e "${GREEN}✓ 4XX alarm created${NC}"
+echo ""
 
 # ============================================
 # SUMMARY
@@ -192,6 +210,7 @@ echo "  ✓ Rate limiting: 10 req/sec, burst 20"
 echo "  ✓ Cost alert: \$50 threshold"
 echo "  ✓ Invocation alert: 100 req/5min"
 echo "  ✓ Error alert: 5 errors/5min"
+echo "  ✓ 4XX alert: 20 responses/5min"
 echo "  ✓ Email notifications: $EMAIL"
 echo ""
 echo "⚠️  IMPORTANT: Check your email to confirm SNS subscription!"

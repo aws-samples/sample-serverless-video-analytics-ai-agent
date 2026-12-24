@@ -1,38 +1,40 @@
 """
-Simple Lambda Authorizer for API Gateway HTTP API
-Validates API key from x-api-key header using constant-time comparison
+Lambda authorizer for API Gateway HTTP API (payload format 2.0, simple responses).
+
+Validates the x-api-key header against a secret in AWS Secrets Manager using a
+constant-time comparison. The key is never stored in an environment variable.
+Rotate it by writing a new secret version; the cache refreshes within 5 minutes.
 """
-import os
 import hmac
+import os
+import time
+
+import boto3
+
+_secrets = boto3.client('secretsmanager')
+_CACHE_TTL_SECONDS = 300
+_cache = {'value': None, 'expires': 0.0}
+
+
+def _get_api_key():
+    now = time.time()
+    if _cache['value'] is None or now >= _cache['expires']:
+        secret_id = os.environ['API_KEY_SECRET_ARN']
+        _cache['value'] = _secrets.get_secret_value(SecretId=secret_id)['SecretString']
+        _cache['expires'] = now + _CACHE_TTL_SECONDS
+    return _cache['value']
+
 
 def handler(event, context):
-    """
-    Lambda authorizer for HTTP API (Payload Format 2.0)
-    Uses constant-time comparison to prevent timing attacks
-    """
-    # DO NOT log the full event as it may contain API keys
-    print(f"Authorizer invoked for route: {event.get('requestContext', {}).get('routeArn', 'unknown')}")
-    
-    # Get API key from environment variable (REQUIRED)
-    valid_api_key = os.environ.get('API_KEY')
-    
-    if not valid_api_key:
-        print("ERROR: API_KEY environment variable not set!")
+    # Do not log the event: it contains the caller's API key
+    try:
+        valid_api_key = _get_api_key()
+    except Exception:
+        print("ERROR: could not read the API key secret")
         return {'isAuthorized': False}
-    
-    # Extract API key from headers
-    headers = event.get('headers', {})
-    provided_api_key = headers.get('x-api-key') or headers.get('X-Api-Key')
-    
-    # Validate API key using constant-time comparison to prevent timing attacks
-    if provided_api_key and hmac.compare_digest(provided_api_key, valid_api_key):
-        print("API key validation: SUCCESS")
-        return {
-            'isAuthorized': True,
-            'context': {
-                'authorized': 'true'
-            }
-        }
-    else:
-        print("API key validation: FAILED")
-        return {'isAuthorized': False}
+
+    headers = event.get('headers') or {}
+    provided = headers.get('x-api-key') or headers.get('X-Api-Key')
+    if provided and hmac.compare_digest(provided.encode(), valid_api_key.encode()):
+        return {'isAuthorized': True}
+    return {'isAuthorized': False}

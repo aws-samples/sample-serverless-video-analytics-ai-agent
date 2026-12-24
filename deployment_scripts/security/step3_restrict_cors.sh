@@ -121,10 +121,12 @@ aws lambda update-function-code \
 echo "Waiting for function to update..."
 aws lambda wait function-updated --function-name $FUNCTION_NAME --region $REGION
 
-# Update environment variable for CORS
+# Update environment variable for CORS (keep the existing S3_BUCKET value)
+CURRENT_BUCKET=$(aws lambda get-function-configuration --function-name $FUNCTION_NAME \
+  --region $REGION --query 'Environment.Variables.S3_BUCKET' --output text)
 aws lambda update-function-configuration \
   --function-name $FUNCTION_NAME \
-  --environment "Variables={S3_BUCKET=facetohealth-storage-{YOUR_USERNAME},ALLOWED_ORIGIN=$ALLOWED_ORIGIN}" \
+  --environment "Variables={S3_BUCKET=$CURRENT_BUCKET,ALLOWED_ORIGIN=$ALLOWED_ORIGIN}" \
   --region $REGION > /dev/null
 
 echo "Waiting for configuration to update..."

@@ -24,13 +24,18 @@ REGION="${AWS_REGION:-us-east-1}"
 
 # Generate a secure API key
 API_KEY=$(openssl rand -hex 32)
+SECRET_NAME="${SECRET_NAME:-facetohealth/api-key}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+AUTHORIZER_SOURCE="$SCRIPT_DIR/../../deployment/simple_authorizer.py"
 
 echo "Configuration:"
 echo "  API Name: $API_NAME"
 echo "  Authorizer: $AUTHORIZER_NAME"
 echo "  Region: $REGION"
 echo ""
-echo -e "${YELLOW}Generated API Key: [REDACTED - Will be saved to API_KEY.txt]${NC}"
+echo "  Secret: $SECRET_NAME (AWS Secrets Manager)"
+echo ""
+echo -e "${YELLOW}Generated API Key: [REDACTED - stored in Secrets Manager and saved to API_KEY.txt]${NC}"
 echo -e "${RED}⚠️  SAVE THIS KEY - You'll need it to access the API!${NC}"
 echo ""
 
@@ -105,25 +110,37 @@ echo -e "${BLUE}2/5: Creating Authorizer Lambda Function${NC}"
 echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 echo ""
 
-# Create authorizer code with constant-time comparison
-cat > authorizer.py <<'EOF'
-import os
-import hmac
+# Store the key in AWS Secrets Manager (create, or add a new version on re-run)
+if aws secretsmanager describe-secret --secret-id "$SECRET_NAME" --region $REGION &>/dev/null; then
+    aws secretsmanager put-secret-value --secret-id "$SECRET_NAME" \
+        --secret-string "$API_KEY" --region $REGION > /dev/null
+else
+    aws secretsmanager create-secret --name "$SECRET_NAME" \
+        --description "FaceToHealth API key" \
+        --secret-string "$API_KEY" --region $REGION > /dev/null
+fi
+SECRET_ARN=$(aws secretsmanager describe-secret --secret-id "$SECRET_NAME" \
+    --region $REGION --query ARN --output text)
+echo -e "${GREEN}✓ API key stored in Secrets Manager${NC}"
 
-VALID_API_KEY = os.environ.get('API_KEY', '')
-
-def handler(event, context):
-    print(f"Authorizer invoked for route: {event.get('requestContext', {}).get('routeArn', 'unknown')}")
-    
-    headers = event.get('headers', {})
-    api_key = headers.get('x-api-key') or headers.get('X-Api-Key')
-    
-    # Use constant-time comparison to prevent timing attacks
-    if api_key and VALID_API_KEY and hmac.compare_digest(api_key, VALID_API_KEY):
-        return {'isAuthorized': True}
-    else:
-        return {'isAuthorized': False}
+# Allow the authorizer role to read only this secret
+cat > authorizer-secret-policy.json <<EOF
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": "secretsmanager:GetSecretValue",
+    "Resource": "$SECRET_ARN"
+  }]
+}
 EOF
+aws iam put-role-policy --role-name $AUTHORIZER_ROLE_NAME \
+    --policy-name ReadApiKeySecret \
+    --policy-document file://authorizer-secret-policy.json
+rm authorizer-secret-policy.json
+
+# Authorizer code: deployment/simple_authorizer.py (reads the secret, constant-time compare)
+cp "$AUTHORIZER_SOURCE" authorizer.py
 
 # Package authorizer
 zip -q authorizer.zip authorizer.py
@@ -135,11 +152,12 @@ if [ -z "$AUTHORIZER_FUNCTION_ARN" ]; then
     echo "Creating authorizer Lambda function..."
     AUTHORIZER_FUNCTION_ARN=$(aws lambda create-function \
         --function-name $AUTHORIZER_NAME \
-        --runtime python3.13 \
+        --runtime python3.12 \
         --role $AUTHORIZER_ROLE_ARN \
         --handler authorizer.handler \
+        --timeout 10 \
         --zip-file fileb://authorizer.zip \
-        --environment "Variables={API_KEY=$API_KEY}" \
+        --environment "Variables={API_KEY_SECRET_ARN=$SECRET_ARN}" \
         --region $REGION \
         --query 'FunctionArn' \
         --output text)
@@ -151,10 +169,11 @@ else
         --function-name $AUTHORIZER_NAME \
         --zip-file fileb://authorizer.zip \
         --region $REGION > /dev/null
+    aws lambda wait function-updated --function-name $AUTHORIZER_NAME --region $REGION
     
     aws lambda update-function-configuration \
         --function-name $AUTHORIZER_NAME \
-        --environment "Variables={API_KEY=$API_KEY}" \
+        --environment "Variables={API_KEY_SECRET_ARN=$SECRET_ARN}" \
         --region $REGION > /dev/null
     
     echo -e "${GREEN}✓ Authorizer function updated${NC}"
@@ -319,6 +338,7 @@ echo "  })"
 echo ""
 echo "Resources created:"
 echo "  ✓ Lambda authorizer function: $AUTHORIZER_NAME"
+echo "  ✓ API key secret: $SECRET_NAME"
 echo "  ✓ API Gateway authorizer: $AUTHORIZER_ID"
 echo "  ✓ All routes protected with authorization"
 echo ""

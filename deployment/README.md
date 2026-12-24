@@ -22,8 +22,8 @@ This sample is **NOT production-approved** and should **NOT** be deployed in:
 
 ```bash
 # 1. Clone repository
-git clone <repository-url>
-cd facetohealth-api
+git clone https://github.com/aws-samples/sample-serverless-video-analytics-ai-agent.git
+cd sample-serverless-video-analytics-ai-agent
 
 # 2. Ensure Docker is running
 open -a Docker  # macOS (or start Docker Desktop manually)
@@ -71,8 +71,8 @@ python3 test_api.py
 
 ### 1. Clone Repository
 ```bash
-git clone <repository-url>
-cd facetohealth-api
+git clone https://github.com/aws-samples/sample-serverless-video-analytics-ai-agent.git
+cd sample-serverless-video-analytics-ai-agent
 ```
 
 ### 2. Start Docker

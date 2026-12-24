@@ -13,7 +13,7 @@ ROLE_NAME="${ROLE_NAME:-${FUNCTION_NAME}-role}"
 REPOSITORY_NAME="${REPOSITORY_NAME:-facetohealth-api}"
 S3_BUCKET="${S3_BUCKET:-facetohealth-storage-$(whoami)}"
 REGION="${AWS_REGION:-us-east-1}"
-MEMORY_SIZE=3008
+MEMORY_SIZE=3072
 TIMEOUT=300
 
 GREEN='\033[0;32m'
@@ -56,6 +56,7 @@ else
     aws lambda create-function \
         --function-name $FUNCTION_NAME \
         --package-type Image \
+        --architectures arm64 \
         --code ImageUri=$ECR_URI \
         --role $ROLE_ARN \
         --memory-size $MEMORY_SIZE \
