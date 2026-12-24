@@ -60,7 +60,7 @@ def test_health_check():
     """Step 1: Test health check endpoint"""
     print_step(1, "Health Check Endpoint")
     try:
-        response = requests.get(f"{API_BASE_URL}/health")
+        response = requests.get(f"{API_BASE_URL}/health", timeout=30)
         data = response.json()
         
         print_info(f"Status Code: {response.status_code}")
@@ -82,7 +82,7 @@ def test_api_info():
     """Step 2: Test API info endpoint"""
     print_step(2, "API Information Endpoint")
     try:
-        response = requests.get(f"{API_BASE_URL}/info")
+        response = requests.get(f"{API_BASE_URL}/info", timeout=30)
         data = response.json()
         
         print_info(f"Status Code: {response.status_code}")
@@ -231,7 +231,7 @@ def test_report_download(reports):
     # Test text report download
     print_info(f"\nDownloading text report: {text_filename}")
     try:
-        response = requests.get(f"{API_BASE_URL}/reports/{text_filename}")
+        response = requests.get(f"{API_BASE_URL}/reports/{text_filename}", timeout=30)
         if response.status_code == 200:
             print_success(f"Text report downloaded ({len(response.content)} bytes)")
             tests_passed += 1
@@ -243,7 +243,7 @@ def test_report_download(reports):
     # Test JSON report download
     print_info(f"\nDownloading JSON report: {json_filename}")
     try:
-        response = requests.get(f"{API_BASE_URL}/reports/{json_filename}")
+        response = requests.get(f"{API_BASE_URL}/reports/{json_filename}", timeout=30)
         if response.status_code == 200:
             data = response.json()
             print_success(f"JSON report downloaded and parsed successfully")
@@ -268,7 +268,7 @@ def test_error_handling():
     try:
         response = requests.post(
             f"{API_BASE_URL}/analyze",
-            files={'video': ('test.txt', b'not a video', 'text/plain')}
+            files={'video': ('test.txt', b'not a video', 'text/plain')}, timeout=30
         )
         if response.status_code == 400:
             print_success("Invalid file type correctly rejected")
@@ -281,7 +281,7 @@ def test_error_handling():
     # Test 2: Missing video file
     print_info("\nTest 6.2: Missing video file")
     try:
-        response = requests.post(f"{API_BASE_URL}/analyze")
+        response = requests.post(f"{API_BASE_URL}/analyze", timeout=30)
         if response.status_code == 400:
             print_success("Missing video correctly rejected")
             tests_passed += 1
@@ -295,7 +295,7 @@ def test_error_handling():
     try:
         response = requests.post(
             f"{API_BASE_URL}/capture",
-            json={'duration': 100}  # Too long
+            json={'duration': 100}, timeout=30  # Too long
         )
         if response.status_code == 400:
             print_success("Invalid duration correctly rejected")

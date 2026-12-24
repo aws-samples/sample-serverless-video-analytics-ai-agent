@@ -14,7 +14,7 @@ COPY requirements.txt ${LAMBDA_TASK_ROOT}/
 RUN pip install --no-cache-dir -r ${LAMBDA_TASK_ROOT}/requirements.txt
 
 # Install additional Lambda dependencies
-RUN pip install --no-cache-dir boto3>=1.34.0 werkzeug>=3.0.0
+RUN pip install --no-cache-dir boto3>=1.34.0 werkzeug>=3.1.9
 
 # Copy application code from src directory
 COPY src/api.py ${LAMBDA_TASK_ROOT}/
@@ -28,4 +28,6 @@ COPY src/report_generator.py ${LAMBDA_TASK_ROOT}/
 COPY deployment/lambda_handler.py ${LAMBDA_TASK_ROOT}/
 
 # Set the CMD to Lambda handler
+# Run as a non-root user. Lambda also runs functions as a non-root user at run time.
+USER 1000:1000
 CMD ["lambda_handler.handler"]

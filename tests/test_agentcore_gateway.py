@@ -31,24 +31,28 @@ def mcp_call(method, params=None, request_id=1):
     SigV4Auth(boto3.Session().get_credentials(), 'bedrock-agentcore', REGION).add_auth(request)
     http_request = urllib.request.Request(GATEWAY_URL, data=payload.encode(),
                                           headers=dict(request.headers), method='POST')
-    with urllib.request.urlopen(http_request, timeout=60) as resp:
+    with urllib.request.urlopen(http_request, timeout=60) as resp:  # nosec B310 - https enforced in main()
         return json.loads(resp.read())
 
 
 def main():
     if not GATEWAY_URL:
         sys.exit('Set GATEWAY_URL to the MCP URL printed by step11_create_agentcore_gateway.sh')
+    if not GATEWAY_URL.startswith('https://'):
+        sys.exit('GATEWAY_URL must start with https://')
 
     tools = mcp_call('tools/list')['result']['tools']
     names = sorted(t['name'] for t in tools)
     print('Tools:', names)
     expected = {f'{TARGET_NAME}___{n}' for n in ('get_upload_url', 'analyze_video', 'get_report_url')}
-    assert expected <= set(names), f'Missing tools: {expected - set(names)}'
+    if not expected <= set(names):
+        sys.exit(f'Missing tools: {expected - set(names)}')
 
     result = mcp_call('tools/call', {'name': f'{TARGET_NAME}___get_upload_url',
                                      'arguments': {'filename': 'face.mp4'}}, request_id=2)
     print(json.dumps(result, indent=2)[:800])
-    assert 'error' not in result, result.get('error')
+    if 'error' in result:
+        sys.exit(f"Tool call failed: {result['error']}")
     print('OK')
 
 

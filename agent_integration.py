@@ -43,7 +43,7 @@ class FaceToHealthAPI:
         Returns:
             dict: Health status
         """
-        response = requests.get(f"{self.base_url}/health", headers=self.headers)
+        response = requests.get(f"{self.base_url}/health", headers=self.headers, timeout=30)
         response.raise_for_status()
         return response.json()
     
@@ -54,7 +54,7 @@ class FaceToHealthAPI:
         Returns:
             dict: API metadata
         """
-        response = requests.get(f"{self.base_url}/info", headers=self.headers)
+        response = requests.get(f"{self.base_url}/info", headers=self.headers, timeout=30)
         response.raise_for_status()
         return response.json()
     

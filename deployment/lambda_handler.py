@@ -12,9 +12,11 @@ then call analyze with the S3 key.
 import json
 import os
 import re
+import shutil
 import sys
 import base64
 import logging
+import tempfile
 import uuid
 from datetime import datetime
 
@@ -227,18 +229,19 @@ def analyze_s3_video(s3_key):
     """Download an uploaded video, analyze it, and delete it. Returns (status, body)."""
     if not UPLOAD_KEY_PATTERN.match(s3_key or '') or not allowed_file(s3_key):
         return 400, {'error': 'Invalid s3_key', 'message': 'Use the s3_key returned by upload-url'}
-    local_path = f"/tmp/{uuid.uuid4().hex}_{os.path.basename(s3_key)}"
+    work_dir = tempfile.mkdtemp(prefix='analyze-')   # private (0700), unique per call
+    local_path = os.path.join(work_dir, os.path.basename(s3_key))
     try:
         try:
             s3_client.download_file(S3_BUCKET, s3_key, local_path)
         except Exception:
             return 404, {'error': 'Video not found', 'message': 'Upload the video before calling analyze'}
-        return 200, run_analysis(local_path)
+        return 200, run_analysis(local_path, work_dir)
     except Exception:
         logger.exception("Processing error")
         return 500, {'error': 'Processing error'}
     finally:
-        _remove(local_path)
+        shutil.rmtree(work_dir, ignore_errors=True)
         # Videos are deleted after processing. The bucket lifecycle rule is the backstop.
         try:
             s3_client.delete_object(Bucket=S3_BUCKET, Key=s3_key)
@@ -267,7 +270,8 @@ def analyze_video(body, headers):
             'message': 'Use application/json with s3_key, or multipart/form-data for small videos'
         })
 
-    local_path = f"/tmp/{uuid.uuid4().hex}.mp4"
+    work_dir = tempfile.mkdtemp(prefix='analyze-')
+    local_path = os.path.join(work_dir, 'upload.mp4')
     try:
         boundary = content_type.split('boundary=')[-1]
         if isinstance(body, str):
@@ -281,25 +285,26 @@ def analyze_video(body, headers):
             return response(400, {'error': 'No video data found'})
         with open(local_path, 'wb') as f:
             f.write(video_data)
-        return response(200, run_analysis(local_path))
+        return response(200, run_analysis(local_path, work_dir))
     except Exception:
         logger.exception("Processing error")
         return response(500, {'error': 'Processing error'})
     finally:
-        _remove(local_path)
+        shutil.rmtree(work_dir, ignore_errors=True)
 
 
-def run_analysis(video_path):
+def run_analysis(video_path, work_dir):
     """Run the CV/PPG pipeline, store reports in S3, and return the result body."""
-    os.makedirs('/tmp/reports', exist_ok=True)
-    result = VideoProcessor(reports_folder='/tmp/reports').process_and_analyze(video_path)
+    reports_dir = os.path.join(work_dir, 'reports')
+    os.makedirs(reports_dir, mode=0o700, exist_ok=True)
+    result = VideoProcessor(reports_folder=reports_dir).process_and_analyze(video_path)
 
     signal_data = result['signal_data']
     analysis = result['analysis']
 
     reports, report_urls = {}, {}
     for report_type, report_file in result['reports'].items():
-        local_path = f"/tmp/reports/{report_file}" if report_file else None
+        local_path = os.path.join(reports_dir, report_file) if report_file else None
         if local_path and os.path.exists(local_path):
             s3_client.upload_file(local_path, S3_BUCKET, f"{REPORT_PREFIX}{report_file}")
             reports[report_type] = report_file

@@ -87,7 +87,7 @@ def test_agentcore_analyze_invalid_key():
 def test_analyze_deletes_uploaded_video(monkeypatch):
     s3 = MagicMock()
     monkeypatch.setattr(lh, 's3_client', s3)
-    monkeypatch.setattr(lh, 'run_analysis', lambda path: {'success': True})
+    monkeypatch.setattr(lh, 'run_analysis', lambda path, work_dir: {'success': True})
     status, body = lh.analyze_s3_video('uploads/abc_face.mp4')
     assert status == 200 and body['success']
     s3.delete_object.assert_called_once_with(Bucket=lh.S3_BUCKET, Key='uploads/abc_face.mp4')
